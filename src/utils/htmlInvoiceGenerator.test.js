@@ -75,6 +75,31 @@ describe("invoice device details", () => {
     }
   });
 
+  it("prints split card and cash amounts on a separate line from the label", async () => {
+    const doc = await generateInvoicePDF({
+      sale: {
+        invoice_number: "INV-SPLIT-1",
+        created_at: "2026-11-29T12:00:00Z",
+        subtotal: 950,
+        discount_amount: 0,
+        tax_amount: 0,
+        total_amount: 950,
+        payment_method: encodeSplitPayment(400, 550),
+        sale_items: [{ ...device, quantity: 1, unit_price: 950, total_price: 950 }],
+      },
+      company: { name: "S&Z Mobiles" },
+      settings: {},
+    });
+    const pdf = doc.output();
+    const label = /([\d.]+) ([\d.]+) Td\n\(Payment Method:\) Tj/.exec(pdf);
+    const amount = /([\d.]+) ([\d.]+) Td\n\(Card .*400\.00 \+ Cash .*550\.00\) Tj/.exec(pdf);
+    expect(label).not.toBeNull();
+    expect(amount).not.toBeNull();
+    if (!label || !amount) throw new Error("Split payment text is missing");
+    // PDF coordinates prove the amounts sit below the label, not on top of it.
+    expect(Number(amount[2])).toBeLessThan(Number(label[2]) - 10);
+  });
+
   it("splits several shop addresses and drops the one no longer used", () => {
     expect(
       invoiceAddressLines({

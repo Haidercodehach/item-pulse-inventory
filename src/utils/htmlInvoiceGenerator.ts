@@ -130,13 +130,17 @@ export const generateInvoicePDF = async (data: InvoiceData): Promise<jsPDF> => {
     doc.addPage();
     y = 20;
   }
-  const row = (label: string, value: string, bold = false) => {
+  const row = (label: string, value: string, bold = false, stackValue = false) => {
     doc.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(bold ? 16 : 12).setTextColor(31, 41, 55);
     doc.text(label, W - M - 80, y);
-    doc.text(value, W - M, y, { align: 'right' });
-    y += bold ? 11 : 8;
+    if (stackValue) y += 7;
+    const valueLines = doc.splitTextToSize(value, 80);
+    doc.text(valueLines, W - M, y, { align: 'right' });
+    y += bold ? 11 : Math.max(8, valueLines.length * 6 + 2);
   };
-  row('Payment Method:', formatPaymentMethod(sale.payment_method));
+  const isSplitPayment = /^split:/i.test(String(sale.payment_method || '').trim());
+  // A split amount is wider than the totals column, so give it its own line.
+  row('Payment Method:', formatPaymentMethod(sale.payment_method), false, isSplitPayment);
   row('Subtotal:', eur(sale.subtotal));
   if (parseFloat(sale.discount_amount || 0) > 0) row('Discount:', `-${eur(sale.discount_amount)}`);
   if (parseFloat(sale.tax_amount || 0) > 0) row('Tax:', eur(sale.tax_amount));
